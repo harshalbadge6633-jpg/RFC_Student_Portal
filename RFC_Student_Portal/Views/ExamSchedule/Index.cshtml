@@ -1,0 +1,145 @@
+@{
+    ViewBag.Title = "Exam Schedule";
+}
+
+<section class="exam-schedule-page">
+    <div class="page-heading">
+        <h1>Exam Schedule</h1>
+    </div>
+
+    <div class="search-panel">
+        <div class="row align-items-end">
+            <div class="col-md-6 col-sm-12">
+                <label for="subjectSearch" class="form-label">Subject</label>
+                <input type="text" id="subjectSearch" class="form-control" placeholder="Search by subject code or name" autocomplete="off" />
+            </div>
+            <div class="col-md-3 col-sm-6">
+                <div class="form-check upcoming-toggle">
+                    <input type="checkbox" class="form-check-input" id="upcomingOnly" />
+                    <label class="form-check-label" for="upcomingOnly">Upcoming only</label>
+                </div>
+            </div>
+            <div class="col-md-3 col-sm-6 text-md-end">
+                <button type="button" id="btnSearch" class="btn btn-primary w-100 w-md-auto">Search</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="loadingIndicator" class="loading-indicator d-none" role="status" aria-live="polite">
+        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+        <span>Loading...</span>
+    </div>
+
+    <div id="messagePanel" class="alert d-none" role="alert"></div>
+
+    <div class="table-responsive">
+        <table class="table table-striped table-hover align-middle" id="examScheduleTable">
+            <thead class="table-dark">
+                <tr>
+                    <th scope="col">Subject Code</th>
+                    <th scope="col">Subject Name</th>
+                    <th scope="col">Exam Date</th>
+                    <th scope="col">Start Time</th>
+                    <th scope="col">End Time</th>
+                    <th scope="col">Room No</th>
+                    <th scope="col">Exam Type</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td colspan="7" class="text-center text-muted">No records loaded.</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</section>
+
+@section scripts {
+    <script>
+        (function () {
+            var $tableBody = $('#examScheduleTable tbody');
+            var $messagePanel = $('#messagePanel');
+            var $loadingIndicator = $('#loadingIndicator');
+
+            function setLoading(isLoading) {
+                $loadingIndicator.toggleClass('d-none', !isLoading);
+                $('#btnSearch').prop('disabled', isLoading);
+            }
+
+            function showMessage(message, isError) {
+                $messagePanel
+                    .removeClass('d-none alert-danger alert-info')
+                    .addClass(isError ? 'alert-danger' : 'alert-info')
+                    .text(message);
+            }
+
+            function clearMessage() {
+                $messagePanel.addClass('d-none').text('');
+            }
+
+            function renderRows(rows) {
+                $tableBody.empty();
+
+                if (!rows || rows.length === 0) {
+                    $tableBody.append('<tr><td colspan="7" class="text-center text-muted">No exam schedules found.</td></tr>');
+                    return;
+                }
+
+                $.each(rows, function (_, row) {
+                    var html = '<tr>'
+                        + '<td>' + htmlEncode(row.subjectCode) + '</td>'
+                        + '<td>' + htmlEncode(row.subjectName) + '</td>'
+                        + '<td>' + htmlEncode(row.examDate) + '</td>'
+                        + '<td>' + htmlEncode(row.startTime) + '</td>'
+                        + '<td>' + htmlEncode(row.endTime) + '</td>'
+                        + '<td>' + htmlEncode(row.roomNo) + '</td>'
+                        + '<td>' + htmlEncode(row.examType) + '</td>'
+                        + '</tr>';
+
+                    $tableBody.append(html);
+                });
+            }
+
+            function htmlEncode(value) {
+                return $('<div />').text(value || '').html();
+            }
+
+            function loadSchedules() {
+                clearMessage();
+                setLoading(true);
+
+                $.ajax({
+                    url: '@Url.Action("Search", "ExamSchedule")',
+                    method: 'GET',
+                    data: {
+                        subjectSearch: $('#subjectSearch').val(),
+                        upcomingOnly: $('#upcomingOnly').is(':checked')
+                    }
+                }).done(function (response) {
+                    if (!response || !response.success) {
+                        showMessage(response && response.message ? response.message : 'Unable to load exam schedules.', true);
+                        renderRows([]);
+                        return;
+                    }
+
+                    renderRows(response.data);
+                }).fail(function () {
+                    showMessage('Unable to load exam schedules.', true);
+                    renderRows([]);
+                }).always(function () {
+                    setLoading(false);
+                });
+            }
+
+            $('#btnSearch').on('click', loadSchedules);
+            $('#subjectSearch').on('keypress', function (event) {
+                if (event.which === 13) {
+                    loadSchedules();
+                }
+            });
+            $('#upcomingOnly').on('change', loadSchedules);
+
+            loadSchedules();
+        })();
+    </script>
+}
